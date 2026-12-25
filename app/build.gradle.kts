@@ -14,6 +14,26 @@ android {
         versionName = "1.0"
     }
 
+    flavorDimensions += "mode"
+    productFlavors {
+        create("web") {
+            dimension = "mode"
+            applicationIdSuffix = ".web"
+            resValue("string", "app_name", "wdbj-网页")
+            buildConfigField("String", "APP_MODE", "\"web\"")
+        }
+        create("sync") {
+            dimension = "mode"
+            applicationIdSuffix = ".sync"
+            resValue("string", "app_name", "wdbj-直连")
+            buildConfigField("String", "APP_MODE", "\"sync\"")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
