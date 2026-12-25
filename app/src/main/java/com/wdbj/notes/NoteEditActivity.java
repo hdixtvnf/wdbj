@@ -7,7 +7,6 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -23,7 +22,6 @@ public class NoteEditActivity extends Activity {
 
     private NoteDbHelper db;
     private long noteId = -1;
-    private EditText titleEdit;
     private EditText contentEdit;
     private TextView countView;
     private boolean deleted = false;
@@ -46,7 +44,7 @@ public class NoteEditActivity extends Activity {
         topBar.setPadding(0, 0, 0, dp(10));
 
         TextView backBtn = new TextView(this);
-        backBtn.setText("← 返回");
+        backBtn.setText("← 保存并返回");
         backBtn.setTextColor(ACCENT);
         backBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         backBtn.setPadding(0, dp(6), dp(16), dp(6));
@@ -67,8 +65,8 @@ public class NoteEditActivity extends Activity {
             delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             delBtn.setPadding(dp(16), dp(6), 0, dp(6));
             delBtn.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                    .setTitle("删除笔记")
-                    .setMessage("确定要删除这条笔记吗？")
+                    .setTitle("删除常用语")
+                    .setMessage("确定要删除这条常用语吗？")
                     .setPositiveButton("删除", (d, w) -> {
                         deleted = true;
                         db.deleteNote(noteId);
@@ -81,34 +79,15 @@ public class NoteEditActivity extends Activity {
 
         root.addView(topBar);
 
-        // Title
-        titleEdit = new EditText(this);
-        titleEdit.setHint("标题");
-        titleEdit.setHintTextColor(TEXT_SECONDARY);
-        titleEdit.setTextColor(TEXT_PRIMARY);
-        titleEdit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        titleEdit.setBackground(null);
-        titleEdit.setSingleLine(true);
-        titleEdit.setPadding(0, dp(6), 0, dp(10));
-        root.addView(titleEdit);
-
-        // Divider
-        View divider = new View(this);
-        divider.setBackgroundColor(0xFF2C2C2C);
-        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
-        divLp.bottomMargin = dp(10);
-        root.addView(divider, divLp);
-
         // Content
         contentEdit = new EditText(this);
-        contentEdit.setHint("开始记录...");
+        contentEdit.setHint("输入常用语...");
         contentEdit.setHintTextColor(TEXT_SECONDARY);
         contentEdit.setTextColor(TEXT_PRIMARY);
         contentEdit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         contentEdit.setBackground(null);
         contentEdit.setGravity(Gravity.TOP | Gravity.START);
-        contentEdit.setLineSpacing(0f, 1.25f);
+        contentEdit.setLineSpacing(0f, 1.3f);
         LinearLayout.LayoutParams contentLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         root.addView(contentEdit, contentLp);
@@ -124,8 +103,8 @@ public class NoteEditActivity extends Activity {
         if (noteId != -1) {
             NoteDbHelper.Note note = db.getNote(noteId);
             if (note != null) {
-                titleEdit.setText(note.title);
                 contentEdit.setText(note.content);
+                contentEdit.setSelection(contentEdit.getText().length());
             }
         }
         updateCount();
@@ -146,9 +125,8 @@ public class NoteEditActivity extends Activity {
     }
 
     private void saveNote() {
-        String title = titleEdit.getText().toString();
         String content = contentEdit.getText().toString();
-        if (title.trim().isEmpty() && content.trim().isEmpty()) {
+        if (content.trim().isEmpty()) {
             if (noteId != -1) {
                 db.deleteNote(noteId);
                 noteId = -1;
@@ -156,9 +134,9 @@ public class NoteEditActivity extends Activity {
             return;
         }
         if (noteId == -1) {
-            noteId = db.insertNote(title, content);
+            noteId = db.insertNote("", content);
         } else {
-            db.updateNote(noteId, title, content);
+            db.updateNote(noteId, "", content);
         }
     }
 

@@ -2,6 +2,9 @@ package com.wdbj.notes;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -20,12 +23,10 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int BG_DARK = 0xFF121212;
@@ -39,7 +40,6 @@ public class MainActivity extends Activity {
     private NoteAdapter adapter;
     private EditText searchBox;
     private TextView emptyView;
-    private final SimpleDateFormat dateFormat = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
 
         // Header
         TextView header = new TextView(this);
-        header.setText("wdbj 笔记");
+        header.setText("常用语");
         header.setTextColor(TEXT_PRIMARY);
         header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         header.setPadding(0, 0, 0, dp(12));
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
 
         // Search box
         searchBox = new EditText(this);
-        searchBox.setHint("搜索笔记...");
+        searchBox.setHint("搜索常用语...");
         searchBox.setHintTextColor(TEXT_SECONDARY);
         searchBox.setTextColor(TEXT_PRIMARY);
         searchBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -94,23 +94,30 @@ public class MainActivity extends Activity {
         adapter = new NoteAdapter();
         listView.setAdapter(adapter);
 
+        // Tap to copy
         listView.setOnItemClickListener((parent, view, position, id) -> {
             NoteDbHelper.Note note = notes.get(position);
-            Intent intent = new Intent(MainActivity.this, NoteEditActivity.class);
-            intent.putExtra(NoteEditActivity.EXTRA_NOTE_ID, note.id);
-            startActivity(intent);
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("wdbj", note.content));
+                Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+            }
         });
 
+        // Long-press to edit or delete
         listView.setOnItemLongClickListener((parent, view, position, id) -> {
             NoteDbHelper.Note note = notes.get(position);
             new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_Material_Dialog_Alert)
-                    .setTitle("删除笔记")
-                    .setMessage("确定要删除这条笔记吗？")
-                    .setPositiveButton("删除", (d, w) -> {
-                        db.deleteNote(note.id);
-                        loadNotes();
+                    .setItems(new String[]{"编辑", "删除"}, (d, which) -> {
+                        if (which == 0) {
+                            Intent intent = new Intent(MainActivity.this, NoteEditActivity.class);
+                            intent.putExtra(NoteEditActivity.EXTRA_NOTE_ID, note.id);
+                            startActivity(intent);
+                        } else {
+                            db.deleteNote(note.id);
+                            loadNotes();
+                        }
                     })
-                    .setNegativeButton("取消", null)
                     .show();
             return true;
         });
@@ -124,7 +131,7 @@ public class MainActivity extends Activity {
 
         // Empty state
         emptyView = new TextView(this);
-        emptyView.setText("暂无笔记\n点击右下角 + 新建");
+        emptyView.setText("暂无常用语\n点击右下角 + 添加\n点击条目即可复制，长按编辑或删除");
         emptyView.setTextColor(TEXT_SECONDARY);
         emptyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         emptyView.setGravity(Gravity.CENTER);
@@ -177,58 +184,45 @@ public class MainActivity extends Activity {
         @Override
         public View getView(int pos, View convertView, ViewGroup parent) {
             LinearLayout card;
-            TextView titleView;
-            TextView previewView;
-            TextView timeView;
+            TextView contentView;
+            TextView copyHint;
 
             if (convertView == null) {
                 card = new LinearLayout(MainActivity.this);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(dp(14), dp(12), dp(14), dp(12));
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setPadding(dp(14), dp(14), dp(14), dp(14));
                 GradientDrawable bg = new GradientDrawable();
                 bg.setColor(SURFACE_DARK);
                 bg.setCornerRadius(dp(10));
                 card.setBackground(bg);
 
-                titleView = new TextView(MainActivity.this);
-                titleView.setTextColor(TEXT_PRIMARY);
-                titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-                titleView.setSingleLine(true);
-                titleView.setEllipsize(TextUtils.TruncateAt.END);
-                card.addView(titleView);
+                contentView = new TextView(MainActivity.this);
+                contentView.setTextColor(TEXT_PRIMARY);
+                contentView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                contentView.setMaxLines(4);
+                contentView.setEllipsize(TextUtils.TruncateAt.END);
+                contentView.setLineSpacing(0f, 1.2f);
+                LinearLayout.LayoutParams contentLp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                contentLp.rightMargin = dp(10);
+                card.addView(contentView, contentLp);
 
-                previewView = new TextView(MainActivity.this);
-                previewView.setTextColor(TEXT_SECONDARY);
-                previewView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-                previewView.setMaxLines(2);
-                previewView.setEllipsize(TextUtils.TruncateAt.END);
-                previewView.setPadding(0, dp(4), 0, dp(6));
-                card.addView(previewView);
+                copyHint = new TextView(MainActivity.this);
+                copyHint.setText("复制");
+                copyHint.setTextColor(ACCENT);
+                copyHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                card.addView(copyHint);
 
-                timeView = new TextView(MainActivity.this);
-                timeView.setTextColor(0xFF757575);
-                timeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                card.addView(timeView);
-
-                card.setTag(new View[]{titleView, previewView, timeView});
+                card.setTag(new View[]{contentView, copyHint});
             } else {
                 card = (LinearLayout) convertView;
                 View[] tags = (View[]) card.getTag();
-                titleView = (TextView) tags[0];
-                previewView = (TextView) tags[1];
-                timeView = (TextView) tags[2];
+                contentView = (TextView) tags[0];
             }
 
             NoteDbHelper.Note n = notes.get(pos);
-            String title = n.title.trim().isEmpty() ? "无标题" : n.title.trim();
-            titleView.setText(title);
-            if (n.content.trim().isEmpty()) {
-                previewView.setVisibility(View.GONE);
-            } else {
-                previewView.setVisibility(View.VISIBLE);
-                previewView.setText(n.content.trim());
-            }
-            timeView.setText(dateFormat.format(new Date(n.updatedAt)));
+            contentView.setText(n.content.trim());
             return card;
         }
     }
